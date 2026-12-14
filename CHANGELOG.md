@@ -1,3 +1,7 @@
+### 4.8.1
+
+- chore: the demo and the type tests use i18next 27.2.12, the React demo i18next-locize-backend 10.2.1.
+
 ### 4.8.0
 
 - feat: the invisible markers around every translated text in edit mode are about a fifth as long (i18next-subliminal 2.0): a short key took 684 invisible characters, now 141. They are made of U+2060-U+2064, which allow no line break; a translation inside an Arabic word now breaks the joining only at its end, not at both ends as the zero-width (non-)joiners used before did. They are the same on the server and in the browser, so a text marked during server rendering (with i18next-subliminal 2.0, or the plugin with `show: true`) is now read in the browser; before, server and browser used different characters and such markers were never found. Markers from an older i18next-subliminal (an app that marks its texts with its own copy, in a browser) are still read; an app marking with its own copy should move to i18next-subliminal 2.0 together with this release. `unwrapAll(text)` is exported next to `unwrap`, and in TypeScript `unwrap` returns `{ text, invisibleMeta }` (as it always did at runtime) instead of a string.
