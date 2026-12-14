@@ -1,6 +1,11 @@
 ### 4.8.1
 
+- security (defence-in-depth): the HTML sanitizer for `html` edits (`sanitizeTranslationHtml` in `src/api/handleEditKey.js`) could be bypassed. It cleaned a parsed copy of the translation, turned it back into a string and assigned that to `innerHTML`, which parsed it a second time. Event handlers inside a `<template>` were never seen, as `querySelectorAll` does not enter a template's content, and a `<template>` inside MathML and a table becomes live markup on the second parse, so an `<img onerror>` in it ran. The cleaned nodes themselves are inserted now and never parsed again; the translation is parsed as the content of an element like the target, so it gets the tree `innerHTML` on the target builds; `<template>` is removed. Reported by [@kta1kri](https://github.com/kta1kri).
+- security (defence-in-depth): a `javascript:` URL split by a tab, a newline or a leading control character (`java&#9;script:`) passed the URL check on `href`, `src`, `action`, `formaction` and `xlink:href`; the browser drops these characters and ran the link on a click. The scheme is checked without them now. SVG `<animate>` and `<set>`, which can set a link's `href` to a `javascript:` URL while the page runs, are removed.
+- security (defence-in-depth): a translation that could not be parsed was inserted as raw HTML; it is inserted as text now.
 - chore: the demo and the type tests use i18next 27.2.12, the React demo i18next-locize-backend 10.2.1.
+
+Only the editor iframe, checked against the fixed list of editor origins since 4.0.21, can send these edits; the sanitizer is the layer behind that check.
 
 ### 4.8.0
 

@@ -811,42 +811,48 @@
 
   var DANGEROUS_ATTR_NAMES = /^(on\w+|style)$/i;
   var URL_ATTR_NAMES = /^(href|src|action|formaction|xlink:href)$/i;
-  var DANGEROUS_URL_SCHEMES = /^\s*(javascript|data|vbscript|file)\s*:/i;
+  var DANGEROUS_URL_SCHEMES = /^(javascript|data|vbscript|file):/i;
+  function isDangerousUrl(value) {
+    if (typeof value !== 'string') return false;
+    return DANGEROUS_URL_SCHEMES.test(value.split('').filter(function (c) {
+      return c > ' ';
+    }).join(''));
+  }
   function isSafeAttributeWrite(attr, value) {
     if (typeof attr !== 'string') return false;
     if (DANGEROUS_ATTR_NAMES.test(attr)) return false;
-    if (URL_ATTR_NAMES.test(attr) && typeof value === 'string' && DANGEROUS_URL_SCHEMES.test(value)) return false;
+    if (URL_ATTR_NAMES.test(attr) && isDangerousUrl(value)) return false;
     return true;
   }
-  function sanitizeTranslationHtml(html) {
-    if (typeof html !== 'string') return html;
-    if (typeof DOMParser === 'undefined') return html;
+  var DISALLOWED_TAGS = 'script, iframe, object, embed, link, meta, base, style, template';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var DISALLOWED_SVG_TAGS = 'animate, set';
+  function sanitizeTranslationHtml(html, target) {
+    var fragment = document.createDocumentFragment();
     try {
-      var doc = new DOMParser().parseFromString("<body>".concat(html, "</body>"), 'text/html');
-      var disallowedTags = ['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'BASE', 'STYLE'];
-      disallowedTags.forEach(function (tag) {
-        doc.body.querySelectorAll(tag.toLowerCase()).forEach(function (n) {
-          return n.remove();
+      var doctype = document.compatMode === 'BackCompat' ? '' : '<!DOCTYPE html>';
+      var doc = new DOMParser().parseFromString(doctype, 'text/html');
+      var context = doc.createElementNS(target.namespaceURI, target.localName);
+      context.innerHTML = html;
+      context.querySelectorAll(DISALLOWED_TAGS).forEach(function (n) {
+        return n.remove();
+      });
+      context.querySelectorAll(DISALLOWED_SVG_TAGS).forEach(function (n) {
+        if (n.namespaceURI === SVG_NS) n.remove();
+      });
+      context.querySelectorAll('*').forEach(function (n) {
+        Array.from(n.attributes).forEach(function (_ref) {
+          var name = _ref.name,
+            value = _ref.value;
+          if (/^on/i.test(name) || URL_ATTR_NAMES.test(name) && isDangerousUrl(value)) n.removeAttribute(name);
         });
       });
-      doc.body.querySelectorAll('*').forEach(function (n) {
-        var attrs = Array.from(n.attributes);
-        attrs.forEach(function (a) {
-          var name = a.name;
-          var val = a.value;
-          if (/^on/i.test(name)) {
-            n.removeAttribute(name);
-            return;
-          }
-          if (URL_ATTR_NAMES.test(name) && DANGEROUS_URL_SCHEMES.test(val)) {
-            n.removeAttribute(name);
-          }
-        });
-      });
-      return doc.body.innerHTML;
+      while (context.firstChild) fragment.appendChild(context.firstChild);
     } catch (e) {
-      return html;
+      while (fragment.firstChild) fragment.removeChild(fragment.firstChild);
+      fragment.appendChild(document.createTextNode(html));
     }
+    return fragment;
   }
   function setValueOnNode(meta, value) {
     var item = store.get(meta.eleUniqueID);
@@ -875,16 +881,15 @@
         });
         item.originalChildNodes = clones;
       }
-      var sanitisedHtml = sanitizeTranslationHtml(txtWithHiddenMeta);
+      var sanitised = sanitizeTranslationHtml(txtWithHiddenMeta, item.node);
       if (item.children[id].length === item.node.childNodes.length) {
-        item.node.innerHTML = sanitisedHtml;
+        item.node.textContent = '';
+        item.node.appendChild(sanitised);
       } else {
         var children = item.children[id];
         var first = children[0].child;
-        var dummy = document.createElement('div');
-        dummy.innerHTML = sanitisedHtml;
         var nodes = [];
-        dummy.childNodes.forEach(function (c) {
+        sanitised.childNodes.forEach(function (c) {
           nodes.push(c);
         });
         nodes.forEach(function (c) {
